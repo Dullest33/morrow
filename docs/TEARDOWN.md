@@ -119,4 +119,4 @@ parsing; priority/tags/subtasks/recurrence; Eisenhower matrix; calendar month/we
 records; habits with streaks; three-pane layout and keyboard-first operation.
 
 **Not taking:** name, icons, illustrations, colour scheme or exact layout; no sync server, sharing, or AI
-in v1. Morrow gets its own visual identity (light, paper-like, serif headings) and its own code.
+in v1. Morrow gets its own visual identity (its own colours and the Inter typeface) and its own code.

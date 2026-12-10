@@ -87,7 +87,7 @@ export const Sidebar = forwardRef<SidebarHandle, Props>(function Sidebar({ state
             try { actions.importJson(await f.text()); setSettingsOpen(false); } catch (err) { alert((err as Error).message); }
             e.target.value = '';
           }} />
-          <button className="btn ghost danger" onClick={() => { if (confirm('Erase all data and restore the sample content? If sync is on, this also replaces the data on your other devices.')) actions.resetAll(); }}><RotateCcw size={14} /> Reset to sample data</button>
+          <button className="btn ghost danger" onClick={() => { if (confirm('Erase all tasks, lists, habits and filters? If sync is on, this also erases them on your other devices.')) actions.resetAll(); }}><RotateCcw size={14} /> Erase all data</button>
         </div>
       )}
 

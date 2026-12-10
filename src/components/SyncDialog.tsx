@@ -100,7 +100,7 @@ export function SyncDialog({ onClose }: { onClose: () => void }) {
               </button>
               <button className="choice" disabled={busy} onClick={() => go('merge')}>
                 <strong>Merge</strong>
-                <span className="muted small">Keeps both. Anything you created on each side ends up on both — including sample tasks.</span>
+                <span className="muted small">Keeps both. Anything you created on each side ends up on both.</span>
               </button>
             </div>
             {error && <p className="sync-error">{error}</p>}

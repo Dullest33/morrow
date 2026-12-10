@@ -35,47 +35,6 @@ function makeTask(p: Partial<Task> & { title: string }): Task {
   };
 }
 
-function seed(): State {
-  const t = todayYmd();
-  const lists: List[] = [
-    { id: INBOX, name: 'Inbox', color: '#6b6b6b' },
-    { id: uid(), name: 'Personal', color: LIST_COLORS[0] },
-    { id: uid(), name: 'Work', color: LIST_COLORS[3] },
-  ];
-  const [, personal, work] = lists;
-  const sections: Section[] = ['To do', 'In progress', 'Waiting'].map((name, i) => ({ id: uid(), listId: work.id, name, order: i }));
-  const [todo, doing, waiting] = sections;
-  const tour = makeTask({ title: 'Take the tour of Morrow', priority: 5, due: t, notes: 'Select a task to see its details on the right. Press ? for keyboard shortcuts.' });
-  const tasks: Task[] = [
-    tour,
-    makeTask({ title: 'Try quick add: "Call the dentist fri at 10am #health !med"', parentId: tour.id, listId: INBOX }),
-    makeTask({ title: 'Drag a task onto a day in the Calendar', parentId: tour.id, listId: INBOX }),
-    makeTask({ title: 'Sort this week in the Matrix', parentId: tour.id, listId: INBOX }),
-    makeTask({ title: 'Weekly review', listId: work.id, sectionId: todo.id, due: shiftYmd(t, (5 - new Date().getDay() + 7) % 7 || 7), time: '16:00', priority: 3, repeat: { freq: 'weekly', interval: 1, byWeekday: [5] }, tags: ['review'] }),
-    makeTask({ title: 'Draft Q1 goals', listId: work.id, sectionId: doing.id, start: shiftYmd(t, -2), due: shiftYmd(t, 1), priority: 5, tags: ['planning'], estPomos: 2 }),
-    makeTask({ title: 'Migrate team wiki', listId: work.id, sectionId: doing.id, start: shiftYmd(t, 2), due: shiftYmd(t, 9), priority: 3, tags: ['planning'] }),
-    makeTask({ title: 'Vendor contract sign-off', listId: work.id, sectionId: waiting.id, due: shiftYmd(t, 5), priority: 1 }),
-    makeTask({ title: 'Set up project board', listId: work.id, sectionId: todo.id, start: shiftYmd(t, 3), due: shiftYmd(t, 4) }),
-    makeTask({ title: 'Renew passport', listId: personal.id, due: shiftYmd(t, -2), priority: 3 }),
-    makeTask({ title: 'Water the plants', listId: personal.id, due: t, repeat: { freq: 'daily', interval: 3 } }),
-    makeTask({ title: 'Book flights for the holidays', listId: personal.id, priority: 1, tags: ['travel'] }),
-  ];
-  const habit = (name: string, emoji: string, color: string, section: Habit['section'], goal = 1, unit = ''): Habit => ({
-    id: uid(), name, emoji, color, goal, unit, days: [0, 1, 2, 3, 4, 5, 6], section, log: {}, archived: false, createdAt: shiftYmd(t, -30),
-  });
-  const habits = [
-    habit('Morning pages', '✍️', '#d9932b', 'morning'),
-    habit('Walk', '🚶', '#3e6b4f', 'afternoon', 30, 'min'),
-    habit('Read', '📖', '#4f7bb5', 'evening', 10, 'pages'),
-  ];
-  for (let i = 1; i <= 12; i++) if (i % 5) habits[0].log[shiftYmd(t, -i)] = 1;
-  const filters = [{ id: uid(), name: 'Important this week', rule: { ...EMPTY_RULE, priorities: [5, 3] as Priority[], date: 'next7' as const } }];
-  return {
-    version: 1, lists, sections, filters, tasks, habits, focus: [], timer: idleTimer,
-    settings: { ...DEFAULT_SETTINGS, viewModes: { [viewKey({ kind: 'list', id: work.id })]: 'board' } },
-  };
-}
-
 /** Fill in fields added after a backup or saved state was written. */
 export function normalize(s: State): State {
   const lists = s.lists ?? [];
@@ -100,8 +59,8 @@ function load(): State {
       const s = JSON.parse(raw) as State;
       if (s.version === 1) return normalize(s);
     }
-  } catch { /* fall through to seed */ }
-  return seed();
+  } catch { /* start empty */ }
+  return emptyState();
 }
 
 let state: State = load();
@@ -368,9 +327,9 @@ export const actions = {
   updateSettings(patch: Partial<State['settings']>) {
     set((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
   },
+  /** Erase everything (with sync on, the deletions reach other devices too). */
   resetAll() {
-    localStorage.removeItem(KEY);
-    set(() => seed());
+    set(() => emptyState());
   },
   exportJson(): string {
     return JSON.stringify(state, null, 2);
