@@ -2,9 +2,17 @@ import { useSyncExternalStore } from 'react';
 import type { FilterRule, FocusRecord, GroupMode, Habit, List, Priority, Section, State, Task, Timer, View, ViewMode } from './types';
 import { diffDays, shiftYmd, todayYmd } from './date';
 import { nextDue } from './recur';
+import { stampLocalEdits } from './sync/core';
 
 const KEY = 'planner.v1';
-const uid = () => crypto.randomUUID();
+/** randomUUID needs a secure context; the Mac app's morrow:// origin may not count as one. */
+export function uid(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
 
 export const INBOX = 'inbox';
 export const LIST_COLORS = ['#3e6b4f', '#c2483a', '#d9932b', '#4f7bb5', '#8a5fb0', '#3f8f8a', '#a0705a', '#6b6b6b'];
@@ -37,7 +45,7 @@ function seed(): State {
   const [, personal, work] = lists;
   const sections: Section[] = ['To do', 'In progress', 'Waiting'].map((name, i) => ({ id: uid(), listId: work.id, name, order: i }));
   const [todo, doing, waiting] = sections;
-  const tour = makeTask({ title: 'Take the tour of Planner', priority: 5, due: t, notes: 'Select a task to see its details on the right. Press ? for keyboard shortcuts.' });
+  const tour = makeTask({ title: 'Take the tour of Morrow', priority: 5, due: t, notes: 'Select a task to see its details on the right. Press ? for keyboard shortcuts.' });
   const tasks: Task[] = [
     tour,
     makeTask({ title: 'Try quick add: "Call the dentist fri at 10am #health !med"', parentId: tour.id, listId: INBOX }),
@@ -70,11 +78,17 @@ function seed(): State {
 
 /** Fill in fields added after a backup or saved state was written. */
 export function normalize(s: State): State {
+  const lists = s.lists ?? [];
   return {
     ...s,
+    lists: lists.some((l) => l.id === INBOX) ? lists : [{ id: INBOX, name: 'Inbox', color: '#6b6b6b' }, ...lists],
+    habits: s.habits ?? [],
+    focus: s.focus ?? [],
+    timer: s.timer?.mode ? s.timer : idleTimer,
+    tombstones: s.tombstones ?? {},
     sections: s.sections ?? [],
     filters: s.filters ?? [],
-    tasks: s.tasks.map((t) => ({ ...t, sectionId: t.sectionId ?? null, start: t.start ?? null })),
+    tasks: (s.tasks ?? []).map((t) => (t.sectionId !== undefined && t.start !== undefined ? t : { ...t, sectionId: t.sectionId ?? null, start: t.start ?? null })),
     settings: { ...DEFAULT_SETTINGS, ...s.settings, viewModes: s.settings?.viewModes ?? {}, groupModes: s.settings?.groupModes ?? {} },
   };
 }
@@ -99,19 +113,40 @@ function flush() {
   clearTimeout(saveHandle);
   if (!dirty) return;
   dirty = false;
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.error('Planner: could not save', e); }
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.error('Morrow: could not save', e); }
 }
 // Never lose the last edit when the tab is closed, reloaded or backgrounded.
 window.addEventListener('pagehide', flush);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
 if (!localStorage.getItem(KEY)) { dirty = true; flush(); }
 
-function set(fn: (s: State) => State) {
-  state = fn(state);
+const editListeners = new Set<() => void>();
+
+/** Local edits are stamped for sync; `remote` updates (from the sync engine) are stored as received. */
+function set(fn: (s: State) => State, remote = false) {
+  const prev = state;
+  const next = fn(state);
+  if (next === prev) return;
+  state = remote ? next : stampLocalEdits(prev, next);
   dirty = true;
   listeners.forEach((l) => l());
+  if (!remote) editListeners.forEach((l) => l());
   clearTimeout(saveHandle);
   saveHandle = window.setTimeout(flush, 150);
+}
+
+/** For the sync engine: replace state without stamping it as a local edit. */
+export function applySyncedState(fn: (s: State) => State) {
+  set((s) => normalize(fn(s)), true);
+}
+/** Called after every local edit (used to schedule a sync). */
+export function onLocalEdit(l: () => void): () => void {
+  editListeners.add(l);
+  return () => editListeners.delete(l);
+}
+/** A blank state for a device that takes all its data from the sync server. */
+export function emptyState(): State {
+  return normalize({ version: 1, lists: [], sections: [], filters: [], tasks: [], habits: [], focus: [], timer: idleTimer, settings: DEFAULT_SETTINGS, settingsUpdatedAt: 0, tombstones: {} });
 }
 
 export const getState = () => state;
@@ -342,7 +377,7 @@ export const actions = {
   },
   importJson(json: string) {
     const s = JSON.parse(json) as State;
-    if (s.version !== 1 || !Array.isArray(s.tasks)) throw new Error('Not a Planner backup');
+    if (s.version !== 1 || !Array.isArray(s.tasks)) throw new Error('Not a Morrow backup');
     set(() => normalize(s));
   },
 };

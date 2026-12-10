@@ -8,6 +8,7 @@ import { actions, allTags, INBOX, LIST_COLORS } from '../store';
 import { countFor } from '../queries';
 import { shiftYmd, todayYmd } from '../date';
 import { acceptsTask, droppedTask } from './ui';
+import { SyncChip } from './SyncDialog';
 
 interface Props {
   state: State;
@@ -15,12 +16,13 @@ interface Props {
   onView: (v: View) => void;
   timerLabel: string | null;
   onNewFilter: () => void;
+  onOpenSync: () => void;
 }
 export interface SidebarHandle { focusSearch: () => void }
 
 const same = (a: View, b: View) => JSON.stringify(a) === JSON.stringify(b);
 
-export const Sidebar = forwardRef<SidebarHandle, Props>(function Sidebar({ state, view, onView, timerLabel, onNewFilter }, ref) {
+export const Sidebar = forwardRef<SidebarHandle, Props>(function Sidebar({ state, view, onView, timerLabel, onNewFilter, onOpenSync }, ref) {
   const [q, setQ] = useState('');
   const [newList, setNewList] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -57,7 +59,7 @@ export const Sidebar = forwardRef<SidebarHandle, Props>(function Sidebar({ state
         <span className="brand-mark" aria-hidden>
           <svg viewBox="0 0 24 24" width="22" height="22"><rect x="3" y="4" width="18" height="17" rx="3.5" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M3 9h18M8 2.5v3M16 2.5v3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /><path d="M8.5 14.5l2.3 2.3 4.7-5" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </span>
-        <span className="brand-name">Planner</span>
+        <span className="brand-name">Morrow</span>
         <div className="spacer" />
         <button className="icon-btn" aria-label="Settings" onClick={() => setSettingsOpen((v) => !v)}><Settings size={15} /></button>
       </div>
@@ -74,7 +76,7 @@ export const Sidebar = forwardRef<SidebarHandle, Props>(function Sidebar({ state
             const blob = new Blob([actions.exportJson()], { type: 'application/json' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
-            a.download = `planner-backup-${today}.json`;
+            a.download = `morrow-backup-${today}.json`;
             a.click();
             URL.revokeObjectURL(a.href);
           }}><Download size={14} /> Export backup</button>
@@ -85,7 +87,7 @@ export const Sidebar = forwardRef<SidebarHandle, Props>(function Sidebar({ state
             try { actions.importJson(await f.text()); setSettingsOpen(false); } catch (err) { alert((err as Error).message); }
             e.target.value = '';
           }} />
-          <button className="btn ghost danger" onClick={() => { if (confirm('Erase all data and restore the sample content?')) actions.resetAll(); }}><RotateCcw size={14} /> Reset to sample data</button>
+          <button className="btn ghost danger" onClick={() => { if (confirm('Erase all data and restore the sample content? If sync is on, this also replaces the data on your other devices.')) actions.resetAll(); }}><RotateCcw size={14} /> Reset to sample data</button>
         </div>
       )}
 
@@ -198,6 +200,7 @@ export const Sidebar = forwardRef<SidebarHandle, Props>(function Sidebar({ state
         </div>
       </div>
       {timerLabel && <button className="timer-pill" onClick={() => onView({ kind: 'focus' })}><Timer size={13} /> {timerLabel}</button>}
+      <div className="sidebar-foot"><SyncChip onOpen={onOpenSync} /></div>
     </nav>
   );
 });

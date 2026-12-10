@@ -112,11 +112,11 @@ User ─┬─ Project(list)    id, name, color, kind[task|note], folderId, sort
 ```
 Priority values 0/1/3/5 and RRULE strings match the public TickTick Open API.
 
-## 5. What "Planner" will take from this (and what it won't)
+## 5. What "Morrow" will take from this (and what it won't)
 
 **Take (concepts):** local-first store; smart lists as queries; quick-add with natural-language
 parsing; priority/tags/subtasks/recurrence; Eisenhower matrix; calendar month/week; focus timer with
 records; habits with streaks; three-pane layout and keyboard-first operation.
 
 **Not taking:** name, icons, illustrations, colour scheme or exact layout; no sync server, sharing, or AI
-in v1. Planner gets its own visual identity (light, paper-like, serif headings) and its own code.
+in v1. Morrow gets its own visual identity (light, paper-like, serif headings) and its own code.

@@ -10,6 +10,7 @@ import { MatrixView } from './components/MatrixView';
 import { FocusView, timerControls, useTimerTicker } from './components/FocusView';
 import { HabitsView, HabitRing } from './components/HabitsView';
 import { FilterEditor } from './components/FilterEditor';
+import { SyncDialog } from './components/SyncDialog';
 
 const TASK_VIEWS = new Set(['today', 'next7', 'all', 'list', 'tag', 'filter', 'completed', 'trash', 'search']);
 
@@ -27,6 +28,7 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
   const [filterEdit, setFilterEdit] = useState<{ id?: string } | null>(null);
+  const [syncOpen, setSyncOpen] = useState(false);
   const listRef = useRef<TaskListHandle>(null);
   const sideRef = useRef<SidebarHandle>(null);
   const clock = useTimerTicker(state);
@@ -120,12 +122,13 @@ export default function App() {
   const showDetail = selected && (TASK_VIEWS.has(view.kind) || view.kind === 'calendar' || view.kind === 'matrix');
   return (
     <div className={`app ${showDetail ? 'has-detail' : ''}`}>
-      <Sidebar ref={sideRef} state={state} view={view} onView={go} timerLabel={timerLabel} onNewFilter={() => setFilterEdit({})} />
+      <Sidebar ref={sideRef} state={state} view={view} onView={go} timerLabel={timerLabel} onNewFilter={() => setFilterEdit({})} onOpenSync={() => setSyncOpen(true)} />
       <main className="main">{main}</main>
       {showDetail && (
         <TaskDetail key={selected.id} state={state} task={selected} onClose={() => setSelectedId(null)} onSelect={setSelectedId} onFocus={startFocus} />
       )}
       <datalist id="all-tags">{[...new Set(state.tasks.flatMap((x) => x.tags))].map((g) => <option key={g} value={g} />)}</datalist>
+      {syncOpen && <SyncDialog onClose={() => setSyncOpen(false)} />}
       {filterEdit && (
         <FilterEditor
           key={filterEdit.id ?? 'new'}

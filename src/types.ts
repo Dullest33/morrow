@@ -37,12 +37,15 @@ export interface Task {
   estPomos: number;
   createdAt: number;
   completedAt: number | null;
+  /** ms timestamp of the last local or synced edit */
+  updatedAt?: number;
 }
 
 export interface List {
   id: string;
   name: string;
   color: string;
+  updatedAt?: number;
 }
 
 export interface Section {
@@ -50,6 +53,7 @@ export interface Section {
   listId: string;
   name: string;
   order: number;
+  updatedAt?: number;
 }
 
 export type DateRule = 'any' | 'overdue' | 'today' | 'tomorrow' | 'next7' | 'thisweek' | 'dated' | 'nodate';
@@ -69,6 +73,7 @@ export interface SavedFilter {
   id: string;
   name: string;
   rule: FilterRule;
+  updatedAt?: number;
 }
 
 export type ViewMode = 'list' | 'board' | 'timeline';
@@ -91,6 +96,7 @@ export interface Habit {
   log: Record<string, number>;
   archived: boolean;
   createdAt: string;
+  updatedAt?: number;
 }
 
 export interface FocusRecord {
@@ -99,6 +105,7 @@ export interface FocusRecord {
   mode: 'pomo' | 'stopwatch';
   start: number;
   end: number;
+  updatedAt?: number;
 }
 
 export type Phase = 'focus' | 'short' | 'long';
@@ -136,8 +143,12 @@ export interface State {
   tasks: Task[];
   habits: Habit[];
   focus: FocusRecord[];
+  /** device-local; never synced */
   timer: Timer;
   settings: Settings;
+  settingsUpdatedAt?: number;
+  /** deletions not yet confirmed by the sync server, keyed "collection:id" */
+  tombstones?: Record<string, number>;
 }
 
 export type View =

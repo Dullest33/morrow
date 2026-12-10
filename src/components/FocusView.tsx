@@ -30,7 +30,7 @@ function chime() {
   } catch { /* audio unavailable */ }
 }
 function notify(body: string) {
-  if ('Notification' in window && Notification.permission === 'granted') new Notification('Planner', { body });
+  if ('Notification' in window && Notification.permission === 'granted') new Notification('Morrow', { body });
 }
 
 export const timerControls = {
@@ -87,7 +87,7 @@ export function useTimerTicker(state: State) {
   const elapsed = timerElapsed(t);
   const remaining = t.mode === 'pomo' ? phaseLength(t, state.settings) - elapsed : elapsed;
   useEffect(() => {
-    document.title = t.running || elapsed > 0 ? `${fmtClock(remaining)} · ${PHASE_LABEL[t.phase]}` : 'Planner';
+    document.title = t.running || elapsed > 0 ? `${fmtClock(remaining)} · ${PHASE_LABEL[t.phase]}` : 'Morrow';
   }, [t.running, elapsed, remaining, t.phase]);
   return { elapsed, remaining };
 }
