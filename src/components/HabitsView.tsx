@@ -3,6 +3,7 @@ import { Plus, Archive, Trash2, X, Flame } from 'lucide-react';
 import type { Habit, HabitSection, State } from '../types';
 import { actions, habitBestStreak, habitDone, habitScheduled, habitStreak, LIST_COLORS } from '../store';
 import { addDays, parseYmd, shiftYmd, startOfWeek, todayYmd, WEEKDAYS, ymd } from '../date';
+import { ask } from './Confirm';
 
 const SECTIONS: { id: HabitSection; label: string }[] = [
   { id: 'morning', label: 'Morning' },
@@ -173,7 +174,7 @@ function HabitDetail({ h, today, weekStart, onClose }: { h: Habit; today: string
       <footer className="detail-foot">
         <button className="btn ghost" onClick={() => actions.updateHabit(h.id, { archived: !h.archived })}><Archive size={14} /> {h.archived ? 'Restore' : 'Archive'}</button>
         <div className="spacer" />
-        <button className="btn ghost danger" onClick={() => { if (confirm(`Delete “${h.name}” and its history?`)) { actions.deleteHabit(h.id); onClose(); } }}><Trash2 size={14} /> Delete</button>
+        <button className="btn ghost danger" onClick={async () => { if (await ask({ title: `Delete “${h.name}”?`, message: 'The habit and its whole check-in history will be permanently deleted. This can’t be undone.', confirm: 'Delete habit' })) { actions.deleteHabit(h.id); onClose(); } }}><Trash2 size={14} /> Delete</button>
       </footer>
     </aside>
   );

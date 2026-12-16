@@ -4,6 +4,7 @@ import type { DateRule, FilterRule, Priority, State } from '../types';
 import { actions, allTags, EMPTY_RULE, isLive } from '../store';
 import { describeRule, matchesRule } from '../queries';
 import { PRIORITY_LABEL } from './ui';
+import { ask } from './Confirm';
 
 const DATE_OPTIONS: { value: DateRule; label: string }[] = [
   { value: 'any', label: 'Any date' },
@@ -111,7 +112,7 @@ export function FilterEditor({ state, filterId, onClose, onSaved, onDeleted }: P
 
         <footer className="dialog-foot">
           {existing && (
-            <button className="btn ghost danger" onClick={() => { if (confirm(`Delete filter “${existing.name}”? Tasks are not affected.`)) { actions.deleteFilter(existing.id); onDeleted(); } }}>Delete</button>
+            <button className="btn ghost danger" onClick={async () => { if (await ask({ title: `Delete filter “${existing.name}”?`, message: 'Only the saved filter is deleted. Your tasks are not affected.', confirm: 'Delete filter' })) { actions.deleteFilter(existing.id); onDeleted(); } }}>Delete</button>
           )}
           <div className="spacer" />
           <button className="btn ghost" onClick={onClose}>Cancel</button>

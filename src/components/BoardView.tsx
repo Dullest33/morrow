@@ -5,6 +5,7 @@ import { actions } from '../store';
 import type { Group } from '../queries';
 import { QuickAdd } from './QuickAdd';
 import { Check, DueLabel, acceptsTask, dragTask, droppedTask, priorityVar } from './ui';
+import { ask } from './Confirm';
 
 interface Props {
   state: State;
@@ -75,9 +76,9 @@ export function BoardView({ state, view, groups, defaults, selectedId, onSelect 
                       <button onClick={() => { setRenaming(g.key); setMenu(null); }}><Pencil size={13} /> Rename</button>
                       <button onClick={() => { actions.moveSection(sec.id, -1); setMenu(null); }}><ArrowLeft size={13} /> Move left</button>
                       <button onClick={() => { actions.moveSection(sec.id, 1); setMenu(null); }}><ArrowRight size={13} /> Move right</button>
-                      <button className="danger" onClick={() => {
-                        if (!g.tasks.length || confirm(`Delete section “${sec.name}”? Its ${g.tasks.length} task(s) stay in the list.`)) actions.deleteSection(sec.id);
+                      <button className="danger" onClick={async () => {
                         setMenu(null);
+                        if (await ask({ title: `Delete section “${sec.name}”?`, message: g.tasks.length ? `Its ${g.tasks.length} task${g.tasks.length === 1 ? '' : 's'} stay in the list, without a section.` : 'The section is empty.', confirm: 'Delete section' })) actions.deleteSection(sec.id);
                       }}><Trash2 size={13} /> Delete section</button>
                     </div>
                   )}

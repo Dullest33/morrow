@@ -9,6 +9,7 @@ import { countFor } from '../queries';
 import { shiftYmd, todayYmd } from '../date';
 import { acceptsTask, droppedTask } from './ui';
 import { SyncChip } from './SyncDialog';
+import { ask } from './Confirm';
 
 interface Props {
   state: State;
@@ -87,7 +88,7 @@ export const Sidebar = forwardRef<SidebarHandle, Props>(function Sidebar({ state
             try { actions.importJson(await f.text()); setSettingsOpen(false); } catch (err) { alert((err as Error).message); }
             e.target.value = '';
           }} />
-          <button className="btn ghost danger" onClick={() => { if (confirm('Erase all tasks, lists, habits and filters? If sync is on, this also erases them on your other devices.')) actions.resetAll(); }}><RotateCcw size={14} /> Erase all data</button>
+          <button className="btn ghost danger" onClick={async () => { if (await ask({ title: 'Erase all data?', message: 'Every task, list, habit, filter and focus record will be permanently deleted. If sync is on, they are erased on your other devices too. This can’t be undone — export a backup first if you might want them back.', confirm: 'Erase everything', typeToConfirm: 'erase' })) { actions.resetAll(); setSettingsOpen(false); } }}><RotateCcw size={14} /> Erase all data</button>
         </div>
       )}
 
@@ -149,9 +150,12 @@ export const Sidebar = forwardRef<SidebarHandle, Props>(function Sidebar({ state
                   <div className="menu-swatches">
                     {LIST_COLORS.map((c) => <button key={c} aria-label={`Colour ${c}`} className="swatch" style={{ background: c }} onClick={() => { actions.updateList(l.id, { color: c }); setMenu(null); }} />)}
                   </div>
-                  <button className="danger" onClick={() => {
-                    if (confirm(`Delete “${l.name}”? Its tasks move to Trash.`)) { actions.deleteList(l.id); if (same(view, { kind: 'list', id: l.id })) onView({ kind: 'today' }); }
+                  <button className="danger" onClick={async () => {
                     setMenu(null);
+                    if (await ask({ title: `Delete “${l.name}”?`, message: 'The list is deleted and its tasks move to Trash, where you can restore them.', confirm: 'Delete list' })) {
+                      actions.deleteList(l.id);
+                      if (same(view, { kind: 'list', id: l.id })) onView({ kind: 'today' });
+                    }
                   }}>Delete list</button>
                 </div>
               )}

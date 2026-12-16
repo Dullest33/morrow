@@ -11,6 +11,7 @@ import { FocusView, timerControls, useTimerTicker } from './components/FocusView
 import { HabitsView, HabitRing } from './components/HabitsView';
 import { FilterEditor } from './components/FilterEditor';
 import { SyncDialog } from './components/SyncDialog';
+import { ConfirmHost } from './components/Confirm';
 
 const TASK_VIEWS = new Set(['today', 'next7', 'all', 'list', 'tag', 'filter', 'completed', 'trash', 'search']);
 
@@ -48,7 +49,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (el.closest('input, textarea, select, [contenteditable], [role=dialog]') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (el.closest('input, textarea, select, [contenteditable], [role=dialog], [role=alertdialog]') || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key;
       if (k === '?') { setHelp((h) => !h); return; }
       if (k === 'Escape') { setHelp(false); setSelectedId(null); return; }
@@ -129,6 +130,7 @@ export default function App() {
       )}
       <datalist id="all-tags">{[...new Set(state.tasks.flatMap((x) => x.tags))].map((g) => <option key={g} value={g} />)}</datalist>
       {syncOpen && <SyncDialog onClose={() => setSyncOpen(false)} />}
+      <ConfirmHost />
       {filterEdit && (
         <FilterEditor
           key={filterEdit.id ?? 'new'}

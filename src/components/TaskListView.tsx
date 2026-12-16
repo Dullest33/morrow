@@ -1,13 +1,14 @@
-import { useMemo, useRef, useState, forwardRef, useImperativeHandle } from 'react';
+import { useEffect, useMemo, useRef, useState, forwardRef, useImperativeHandle } from 'react';
 import { ChevronDown, ChevronRight, Pin, Repeat as RepeatIcon, ListTree, RotateCcw, Trash2, AlignLeft, List as ListIcon, Columns3, GanttChart, SlidersHorizontal, Plus } from 'lucide-react';
 import type { GroupMode, State, Task, View, ViewMode } from '../types';
 import { actions, isLive, viewKey } from '../store';
 import { childrenMap, defaultGroupMode, describeRule, groupOptions, groupTasks, tasksForView, topLevel, viewDefaults, viewTitle } from '../queries';
 import { BoardView } from './BoardView';
 import { TimelineView } from './TimelineView';
-import { todayYmd } from '../date';
+import { shiftYmd, todayYmd } from '../date';
 import { QuickAdd } from './QuickAdd';
 import { Check, DueLabel, Empty, dragTask, droppedTask, acceptsTask } from './ui';
+import { ask, confirmPurge } from './Confirm';
 
 interface Props {
   state: State;
@@ -36,11 +37,28 @@ export const TaskListView = forwardRef<TaskListHandle, Props>(function TaskListV
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [showDone, setShowDone] = useState(false);
   const [addingSection, setAddingSection] = useState(false);
+  // While a task is being dragged, show empty groups (e.g. Tomorrow) so there's somewhere to drop it.
+  const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    const on = (e: DragEvent) => { if (e.dataTransfer?.types.includes('application/x-planner-task')) setTimeout(() => setDragging(true), 0); };
+    const off = () => setDragging(false);
+    document.addEventListener('dragstart', on);
+    document.addEventListener('dragend', off);
+    document.addEventListener('drop', off);
+    return () => { document.removeEventListener('dragstart', on); document.removeEventListener('dragend', off); document.removeEventListener('drop', off); };
+  }, []);
   const today = todayYmd();
 
-  const matches = useMemo(() => tasksForView(state, view, today), [state, view, today]);
+  // The Today board has a Tomorrow column, so show tomorrow's tasks in it (otherwise a task dropped there vanishes).
+  const tomorrowColumn = view.kind === 'today' && mode === 'board' && groupMode === 'date';
+  const matches = useMemo(() => {
+    const own = tasksForView(state, view, today);
+    if (!tomorrowColumn) return own;
+    const tomorrow = shiftYmd(today, 1);
+    return [...own, ...tasksForView(state, { kind: 'next7' }, today).filter((t) => t.due === tomorrow)];
+  }, [state, view, today, tomorrowColumn]);
   const kids = useMemo(() => childrenMap(state, view.kind === 'completed' || view.kind === 'trash'), [state, view.kind]);
-  const groups = useMemo(() => groupTasks(topLevel(matches), groupMode, state, view, today, mode === 'board'), [matches, groupMode, state, view, today, mode]);
+  const groups = useMemo(() => groupTasks(topLevel(matches), groupMode, state, view, today, mode === 'board' || dragging), [matches, groupMode, state, view, today, mode, dragging]);
   const doneInList = useMemo(
     () => (view.kind === 'list' ? state.tasks.filter((t) => t.listId === view.id && !t.deleted && t.status !== 'open' && !t.parentId) : []),
     [state.tasks, view],
@@ -53,7 +71,7 @@ export const TaskListView = forwardRef<TaskListHandle, Props>(function TaskListV
   const hasOverdue = groups.some((g) => g.tone === 'danger');
   const toggle = (key: string) => setCollapsed((c) => { const n = new Set(c); n.has(key) ? n.delete(key) : n.add(key); return n; });
 
-  const renderRow = (t: Task, depth: number): React.ReactNode => {
+  const renderRow = (t: Task, depth: number, patch?: Partial<Task>): React.ReactNode => {
     const children = kids.get(t.id) ?? [];
     const allKids = state.tasks.filter((x) => x.parentId === t.id && !x.deleted);
     const doneKids = allKids.filter((x) => x.status !== 'open').length;
@@ -69,9 +87,12 @@ export const TaskListView = forwardRef<TaskListHandle, Props>(function TaskListV
           onDragStart={(e) => dragTask(e, t.id)}
           onDragOver={(e) => { if (acceptsTask(e) && view.kind === 'list') e.preventDefault(); }}
           onDrop={(e) => {
+            if (view.kind !== 'list') return; // let the group take it
+            e.stopPropagation();
+            e.currentTarget.closest('.group')?.classList.remove('is-over');
             const id = droppedTask(e);
             if (!id || id === t.id) return;
-            if (groupMode === 'section' && depth === 0) actions.updateTask(id, { sectionId: t.sectionId });
+            if (depth === 0 && patch) actions.updateTask(id, patch);
             actions.reorder(id, t.id);
           }}
           onClick={() => onSelect(t.id)}
@@ -96,7 +117,7 @@ export const TaskListView = forwardRef<TaskListHandle, Props>(function TaskListV
             {view.kind === 'trash' && (
               <>
                 <button className="icon-btn tiny" title="Restore" aria-label="Restore" onClick={(e) => { e.stopPropagation(); actions.restore(t.id); }}><RotateCcw size={13} /></button>
-                <button className="icon-btn tiny danger" title="Delete forever" aria-label="Delete forever" onClick={(e) => { e.stopPropagation(); actions.purge(t.id); if (selectedId === t.id) onSelect(null); }}><Trash2 size={13} /></button>
+                <button className="icon-btn tiny danger" title="Delete forever" aria-label="Delete forever" onClick={async (e) => { e.stopPropagation(); if (await confirmPurge(t.id) && selectedId === t.id) onSelect(null); }}><Trash2 size={13} /></button>
               </>
             )}
           </span>
@@ -106,7 +127,8 @@ export const TaskListView = forwardRef<TaskListHandle, Props>(function TaskListV
     );
   };
 
-  const total = groups.reduce((n, g) => n + g.tasks.length, 0);
+  // header count: the view's own tasks (not the extra Tomorrow column)
+  const total = groups.reduce((n, g) => n + (tomorrowColumn && g.key === '2' ? 0 : g.tasks.length), 0);
   return (
     <section className="pane list-pane" aria-label={viewTitle(view, state)}>
       <header className="pane-head">
@@ -137,7 +159,7 @@ export const TaskListView = forwardRef<TaskListHandle, Props>(function TaskListV
           </>
         )}
         {view.kind === 'trash' && total > 0 && (
-          <button className="btn ghost danger" onClick={() => { if (confirm('Delete everything in Trash forever?')) actions.emptyTrash(); }}>Empty trash</button>
+          <button className="btn ghost danger" onClick={async () => { if (await ask({ title: 'Empty Trash?', message: 'Every task in Trash will be permanently deleted. This can’t be undone.', confirm: 'Empty Trash' })) actions.emptyTrash(); }}>Empty trash</button>
         )}
       </header>
 
@@ -157,13 +179,19 @@ export const TaskListView = forwardRef<TaskListHandle, Props>(function TaskListV
           />
         )}
         {groups.map((g) => (
-          <div key={g.key} className="group">
+          <div
+            key={g.key}
+            className="group"
+            onDragOver={(e) => { if (g.patch && acceptsTask(e)) { e.preventDefault(); e.currentTarget.classList.add('is-over'); } }}
+            onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) e.currentTarget.classList.remove('is-over'); }}
+            onDrop={(e) => {
+              e.currentTarget.classList.remove('is-over');
+              const id = droppedTask(e);
+              if (id && g.patch) { e.preventDefault(); actions.updateTask(id, g.patch); }
+            }}
+          >
             {g.title && (
-              <div
-                className={`group-head ${g.tone === 'danger' ? 'is-danger' : ''}`}
-                onDragOver={(e) => { if (g.patch && acceptsTask(e)) e.preventDefault(); }}
-                onDrop={(e) => { const id = droppedTask(e); if (id && g.patch) actions.updateTask(id, g.patch); }}
-              >
+              <div className={`group-head ${g.tone === 'danger' ? 'is-danger' : ''}`}>
                 <button className="group-toggle" onClick={() => toggle('g:' + g.key)}>
                   {collapsed.has('g:' + g.key) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
                   {g.title}
@@ -174,7 +202,8 @@ export const TaskListView = forwardRef<TaskListHandle, Props>(function TaskListV
                 )}
               </div>
             )}
-            {!collapsed.has('g:' + g.key) && g.tasks.map((t) => renderRow(t, 0))}
+            {!collapsed.has('g:' + g.key) && g.tasks.map((t) => renderRow(t, 0, g.patch))}
+            {g.tasks.length === 0 && dragging && g.patch && <div className="group-drop">Drop here</div>}
           </div>
         ))}
 

@@ -459,3 +459,22 @@ kbd { font: 11px/1 var(--sans); border: 1px solid var(--line); border-bottom-wid
 .choice { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 .choice:hover:not(:disabled) { border-color: var(--accent); }
 .choice:disabled { opacity: 0.5; }
+
+/* ---------- confirmations ---------- */
+.confirm-overlay { z-index: 80; }
+.confirm-dialog { width: min(420px, 92vw); padding: 20px; }
+.confirm-body { display: flex; gap: 12px; align-items: flex-start; }
+.confirm-body h2 { font: 650 16px/1.3 var(--display); margin: 2px 0 6px; letter-spacing: -0.01em; }
+.confirm-body p { margin: 0; color: var(--ink-2); line-height: 1.5; }
+.confirm-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.confirm-type { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; font-size: 13px; color: var(--ink-2); }
+.confirm-type .text-input { width: 100%; }
+.btn.destructive { background: var(--danger); color: #fff; }
+.btn.destructive:hover { filter: brightness(1.08); }
+.btn.destructive:disabled { opacity: 0.4; cursor: default; filter: none; }
+
+/* ---------- list drop targets ---------- */
+.group { border-radius: 8px; transition: background 0.12s; }
+.group.is-over { background: color-mix(in srgb, var(--accent) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+.group-drop { margin: 2px 12px 8px; padding: 10px; border: 1.5px dashed var(--line); border-radius: 8px; text-align: center; font-size: 12.5px; color: var(--muted); }
+.group.is-over .group-drop { border-color: var(--accent); color: var(--accent); }

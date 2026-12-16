@@ -3,6 +3,7 @@ import { Pause, Play, Square, SkipForward, Trash2, Settings2 } from 'lucide-reac
 import type { Phase, State, Timer } from '../types';
 import { actions, getState, isLive } from '../store';
 import { fmtClock, fmtDuration, friendlyDate, todayYmd, ymd } from '../date';
+import { ask } from './Confirm';
 
 const PHASE_LABEL: Record<Phase, string> = { focus: 'Focus', short: 'Short break', long: 'Long break' };
 
@@ -200,7 +201,7 @@ export function FocusView({ state, clock }: { state: State; clock: { elapsed: nu
                   <span>{hm(r.start)}–{hm(r.end)}</span>
                   <span className="history-task">{task?.title ?? ''}</span>
                   <span className="muted">{fmtDuration(r.end - r.start)}</span>
-                  <button className="icon-btn tiny" aria-label="Delete record" onClick={() => actions.deleteFocus(r.id)}><Trash2 size={12} /></button>
+                  <button className="icon-btn tiny" aria-label="Delete record" onClick={async () => { if (await ask({ title: 'Delete this focus record?', message: 'It will be removed from your history and stats. This can’t be undone.', confirm: 'Delete' })) actions.deleteFocus(r.id); }}><Trash2 size={12} /></button>
                 </div>
               );
             })}

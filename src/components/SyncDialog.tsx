@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Cloud, CloudOff, RefreshCw, X } from 'lucide-react';
 import { connect, disconnect, normalizeUrl, probe, syncNow, useSyncStatus, type SyncStatus } from '../sync/engine';
+import { ask } from './Confirm';
 
 export function timeAgo(ms: number | null): string {
   if (!ms) return 'never';
@@ -85,7 +86,7 @@ export function SyncDialog({ onClose }: { onClose: () => void }) {
             </p>
             <p className="muted small">This device: <code>{st.deviceId}</code></p>
             <footer className="dialog-foot">
-              <button className="btn ghost danger" onClick={() => { if (confirm('Stop syncing on this device? Your data stays here.')) disconnect(); }}>Disconnect</button>
+              <button className="btn ghost danger" onClick={async () => { if (await ask({ title: 'Stop syncing on this device?', message: 'Your data stays here. Changes will no longer reach your other devices.', confirm: 'Disconnect', danger: false })) disconnect(); }}>Disconnect</button>
               <div className="spacer" />
               <button className="btn primary" disabled={st.phase === 'syncing'} onClick={() => void syncNow()}><RefreshCw size={14} /> Sync now</button>
             </footer>
